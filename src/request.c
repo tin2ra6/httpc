@@ -1,73 +1,105 @@
 #include "include/request.h"
 #include "include/constants.h"
-#include "include/http.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
-void _skip_empty_lines(const char **ptr) {
-  while (**ptr == '\r' || **ptr == '\n') {
-    (*ptr)++;
-  }
-}
-
-void req_init(Request *req, int conn_fd) {
+RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
+                       size_t err_msg_buf_len) {
   memset(req, 0, sizeof(Request));
 
   char body_buf[MAX_BUF_SIZE];
 
   ssize_t bytes_read = read(conn_fd, body_buf, sizeof(body_buf) - 1);
-  if (bytes_read > 0) {
-    body_buf[bytes_read] = '\0';
-
-    printf("%s\n\n\n", body_buf);
-
-    char method_str[8];
-    if (sscanf(body_buf, "%7s %1023s %15s", method_str, req->path,
-               req->version) != 3) {
-      perror("Invalid HTTP request");
-      return;
-    }
-
-    req->method = _http_req_method_from_string(method_str);
-    const char *current_ch = body_buf;
-    current_ch += strcspn(current_ch, "\r\n"); // status line end
-    if (strncmp(current_ch, "\r\n", 2) == 0)
-      current_ch += 2;
-
-    for (;;) {
-      if (*current_ch == '\r' && *(current_ch + 1) == '\n') {
-        break;
-      }
-
-      char header_key[MAX_HEADER_KEY_LEN];
-      char header_value[MAX_HEADER_VALUE_LEN];
-
-      size_t key_len = 0;
-      while (*current_ch != ':') {
-        header_key[key_len++] = *current_ch++;
-      }
-      header_key[key_len] = '\0';
-
-      current_ch += 2; // ': '
-
-      size_t value_len = 0;
-      while (*current_ch != '\r' && *current_ch != '\n') {
-        header_value[value_len++] = *current_ch++;
-      }
-      header_value[value_len] = '\0';
-
-      strncpy(req->headers[req->headers_amount][0], header_key, key_len);
-      strncpy(req->headers[req->headers_amount][1], header_value, value_len);
-
-      current_ch += 2; // skip '\r\n'
-
-      printf("Added %s: %s\n", req->headers[req->headers_amount][0],
-             req->headers[req->headers_amount][1]);
-      req->headers_amount += 1;
-    }
-
-    printf("parsed %zu headers\n", req->headers_amount);
+  if (bytes_read < 0) {
+    return ReqErrSys;
   }
+
+  if (bytes_read == 0) {
+    return ReqClosed;
+  }
+
+  body_buf[bytes_read] = '\0';
+
+  char method_str[8];
+  if (sscanf(body_buf, "%7s %" STR(MAX_REQUEST_PATH_CHARS) "s %15s", method_str,
+             req->path, req->version) != 3) {
+    snprintf(err_msg_buf, err_msg_buf_len, "Invalid status line\n");
+    return ReqErrBad;
+  }
+
+  if (strncmp(req->version, "HTTP/", 5) != 0) {
+    snprintf(err_msg_buf, err_msg_buf_len,
+             "Invalid HTTP version or request path too long\n");
+    return ReqErrBad;
+  }
+
+  req->method = _http_req_method_from_string(method_str);
+  if (req->method == INVALID) {
+    snprintf(err_msg_buf, err_msg_buf_len, "Invalid HTTP method\n");
+    return ReqErrBad;
+  }
+
+  const char *current_ch = body_buf;
+  current_ch += strcspn(current_ch, "\r\n"); // status line end
+  if (strncmp(current_ch, "\r\n", 2) == 0)
+    current_ch += 2;
+
+  for (;;) {
+    const char *end = strstr(current_ch, "\r\n");
+    if (!end) {
+      snprintf(err_msg_buf, err_msg_buf_len, "Invalid headers\n");
+      return ReqErrBad;
+    }
+
+    if (end == current_ch)
+      break; // empty line
+    const char *colon = memchr(current_ch, ':', end - current_ch);
+    if (!colon || req->headers_amount >= MAX_HEADERS_AMOUNT) {
+      snprintf(err_msg_buf, err_msg_buf_len, "Invalid headers\n");
+      return ReqErrBad;
+    }
+
+    const char *val = colon + 1;
+    while (*val == ' ' || *val == '\t')
+      val++;
+
+    size_t i = req->headers_amount++;
+    snprintf(req->headers[i].key, sizeof(req->headers[i].key), "%.*s",
+             (int)(colon - current_ch), current_ch);
+    snprintf(req->headers[i].value, sizeof(req->headers[i].value), "%.*s",
+             (int)(end - val), val);
+
+    current_ch = end + 2;
+  }
+
+  size_t c = 0;
+  printf("Parsed %zu headers\n", req->headers_amount);
+  while (c < req->headers_amount) {
+    printf("%s:%s\n", req->headers[c].key, req->headers[c].value);
+
+    c++;
+  }
+
+  strncpy(req->body, current_ch, MAX_BODY_LEN);
+  return ReqOk;
+}
+
+RequestMethod _http_req_method_from_string(const char *method_str) {
+  if (strcasecmp("GET", method_str) == 0) {
+    return Get;
+  } else if (strcasecmp("POST", method_str) == 0) {
+    return Post;
+  } else if (strcasecmp("PUT", method_str) == 0) {
+    return Put;
+  } else if (strcasecmp("PATCH", method_str) == 0) {
+    return Patch;
+  } else if (strcasecmp("DELETE", method_str) == 0) {
+    return Delete;
+  } else if (strcasecmp("OPTIONS", method_str) == 0) {
+    return Options;
+  }
+
+  return INVALID;
 }
