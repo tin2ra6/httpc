@@ -1,4 +1,4 @@
-#include "./include/http.h"
+#include "include/request.h"
 #include <strings.h>
 
 RequestMethod _http_req_method_from_string(const char *method_str) {
@@ -12,7 +12,9 @@ RequestMethod _http_req_method_from_string(const char *method_str) {
     return Patch;
   } else if (strcasecmp("DELETE", method_str) == 0) {
     return Delete;
+  } else if (strcasecmp("OPTIONS", method_str) == 0) {
+    return Options;
   }
 
-  return Options;
+  return INVALID;
 }
