@@ -2,6 +2,7 @@
 #define _HTTPC_REQUEST_H
 
 #include "constants.h"
+#include "shared.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,11 +18,6 @@ typedef enum {
   ReqOk
 } RequestStatus;
 
-typedef struct {
-  char key[MAX_HEADER_KEY_LEN];
-  char value[MAX_HEADER_VALUE_LEN];
-} Header;
-
 typedef struct Request {
   RequestMethod method;
   char path[MAX_REQUEST_PATH_LEN];
@@ -36,6 +32,7 @@ typedef struct Request {
 RequestMethod _http_req_method_from_string(const char *method_str);
 
 // Parses request body and fills up the fiels in Request.
+// TODO err enums instead of err_msg_buf
 RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
                        size_t err_msg_buf_len);
 

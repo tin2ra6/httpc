@@ -1,4 +1,5 @@
 #include "./include/server.h"
+#include "include/response.h"
 
 int server_start(Server *server) {
   int s = socket(AF_INET, SOCK_STREAM, 0);
@@ -31,20 +32,35 @@ int server_start(Server *server) {
     RequestStatus init_status =
         req_init(&req, sock_fd, err_msg_buf, sizeof(err_msg_buf));
 
+    Response resp;
+    response_init(&resp);
+    char out_buf[8192];
+
     switch (init_status) {
     case ReqErrSys:
       perror("req_init");
-      write(sock_fd, "Server error", strlen("Server error"));
+      response_add_status_code(&resp, HTTP_INTERNAL_SERVER_ERROR);
+      response_add_header(&resp, "Content-Type", "text/plain");
+      response_set_body(&resp, "Internal server error");
+      response_build(&resp, out_buf, sizeof(out_buf));
       break;
     case ReqErrBad:
-      write(sock_fd, err_msg_buf, strlen(err_msg_buf));
+      response_add_status_code(&resp, HTTP_BAD_REQUEST);
+      response_add_header(&resp, "Content-Type", "text/plain");
+      response_set_body(&resp, err_msg_buf);
+      response_build(&resp, out_buf, sizeof(out_buf));
       break;
     case ReqClosed:
       break;
     case ReqOk:
-      write(sock_fd, "Ok", 2);
+      response_add_status_code(&resp, HTTP_OK);
+      response_add_header(&resp, "Content-Type", "text/plain");
+      response_set_body(&resp, "Ok");
+      response_build(&resp, out_buf, sizeof(out_buf));
+      break;
     }
 
+    write(sock_fd, out_buf, strlen(out_buf));
     close(sock_fd);
   }
 
