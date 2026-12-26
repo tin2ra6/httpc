@@ -2,7 +2,10 @@
 #define _HTTPC_CONSTANTS_H
 
 #define MAX_BUF_SIZE UINT16_MAX
-#define MAX_REQUEST_PATH_LEN 255
+#define MAX_HEADERS_AMOUNT 255
+#define MAX_HEADER_KEY_LEN 255
+#define MAX_HEADER_VALUE_LEN 255
+#define MAX_REQUEST_PATH_LEN 1024
 #define BodyBufType uint16_t
 
 #endif

@@ -3,6 +3,6 @@
 
 #include "request.h"
 
-RequestMethod _http_req_method_from_string(const char* method_str);
+RequestMethod _http_req_method_from_string(const char *method_str);
 
 #endif
