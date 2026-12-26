@@ -1,22 +1,10 @@
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-
-#include <netinet/in.h>
-#include <sys/socket.h>
 #include <unistd.h>
-
-#define MAX_BUF_SIZE UINT16_MAX
+#include "httpc.h"
 
 void die(const char *msg) {
   perror(msg);
   exit(EXIT_FAILURE);
 }
-
-typedef struct Request {
-  char body_buf[MAX_BUF_SIZE];
-  uint16_t body_len;
-} Request;
 
 int main() {
   int s = socket(AF_INET, SOCK_STREAM, 0);
@@ -36,21 +24,11 @@ int main() {
   }
 
   for (;;) {
+    Request req;
     int sock_fd = accept(s, NULL, NULL);
-    printf("new conn established\n");
-
-    Request req = {0};
-
-    while ((req.body_len = read(sock_fd, req.body_buf, sizeof(req.body_buf))) >
-           0) {
-      printf("req size is %d bytes\n", req.body_len);
-
-      printf("%.*s\n", req.body_len, req.body_buf);
-      write(sock_fd, req.body_buf, req.body_len);
-    }
-
+    req_init(&req, sock_fd);
+    write(sock_fd, "Ok", 3);
     close(sock_fd);
-    printf("closed connection\n");
   }
 
   close(s);

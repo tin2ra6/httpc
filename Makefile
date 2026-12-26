@@ -1,5 +1,5 @@
 build:
-	gcc src/main.c -o bin/main
+	gcc src/main.c src/http.c src/request.c -o bin/main
 
 run: build
 	./bin/main
