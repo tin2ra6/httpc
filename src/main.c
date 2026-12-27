@@ -1,6 +1,15 @@
 #include "httpc.h"
+#include "include/response.h"
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
+
+void example_handler(const Request *req, Response *resp) {
+  response_set_body(resp, "Yes");
+  response_add_status_code(resp, HTTP_CREATED);
+}
+
+static const Route routes[] = {{Get, "/test", example_handler}};
 
 void die(const char *msg) {
   perror(msg);
@@ -11,6 +20,8 @@ int main() {
   signal(SIGPIPE, SIG_IGN);
 
   Server server;
+  server.routes = routes;
+  server.routes_count = sizeof(routes) / sizeof(routes[0]);
   server.port = 8080;
 
   int s_res = server_start(&server);

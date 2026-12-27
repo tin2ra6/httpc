@@ -1,9 +1,22 @@
 #include "include/request.h"
 #include "include/constants.h"
+#include "include/shared.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+
+int _request_find_header(Request *req, const char *key, char *out) {
+  for (size_t i = 0; i < req->headers_amount; i++) {
+    Header *h = &req->headers[i];
+    if (strcmp(h->key, key) == 0) {
+      out = h->value;
+      return 0;
+    }
+  }
+
+  return -1;
+};
 
 RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
                        size_t err_msg_buf_len) {
@@ -74,15 +87,16 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
     current_ch = end + 2;
   }
 
-  size_t c = 0;
-  printf("Parsed %zu headers\n", req->headers_amount);
-  while (c < req->headers_amount) {
-    printf("%s:%s\n", req->headers[c].key, req->headers[c].value);
-
-    c++;
-  }
-
-  strncpy(req->body, current_ch, MAX_BODY_LEN);
+  // FIXME
+  //   char content_length_val[20];
+  //   int content_length_found =
+  //       _request_find_header(req, "Content-Length", content_length_val);
+  //   if (content_length_found != 0) {
+  //     snprintf(err_msg_buf, err_msg_buf_len,
+  //     BAD_MISSING_CONTENT_LENGTH_HEADER); return ReqErrBad;
+  //   }
+  //
+  //   strncpy(req->body, current_ch, MAX_BODY_LEN);
   return ReqOk;
 }
 

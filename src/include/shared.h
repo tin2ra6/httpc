@@ -8,4 +8,6 @@ typedef struct {
   char value[MAX_HEADER_VALUE_LEN];
 } Header;
 
+#define BAD_MISSING_CONTENT_LENGTH_HEADER "Missing Content-Length header\n"
+
 #endif

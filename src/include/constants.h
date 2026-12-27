@@ -15,6 +15,8 @@
 #define MAX_REQUEST_PATH_CHARS 1023
 #define MAX_REQUEST_PATH_LEN (MAX_REQUEST_PATH_CHARS + 1) // ... + '\0'
 
+#define MAX_RESPONSE_BUFFER_LEN 8192
+
 typedef uint16_t BodyBufType;
 
 #endif
