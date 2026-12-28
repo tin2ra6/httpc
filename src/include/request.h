@@ -25,6 +25,7 @@ typedef struct Request {
   Header headers[MAX_HEADERS_AMOUNT];
   char body[MAX_BODY_LEN];
   size_t headers_amount;
+  size_t _content_length;
 } Request;
 
 // Turns string representation of HTTP request method to RequestMethod enum
@@ -35,5 +36,11 @@ RequestMethod _http_req_method_from_string(const char *method_str);
 // TODO err enums instead of err_msg_buf
 RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
                        size_t err_msg_buf_len);
+
+// Iterates through request headers and writes a header value
+// to `out`, if found.
+// Returns 0 if header value found. -1 otherwise
+int request_find_header(Request *req, const char *key, char *out,
+                        size_t out_len);
 
 #endif

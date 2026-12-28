@@ -23,7 +23,7 @@ static int _write_all(int fd, const char *buf, size_t len) {
 }
 
 void _server_route_dispatch(const Server *server, const Request *req,
-                            Response *resp, char *out_buf, size_t out_buf_len) {
+                            Response *resp) {
   bool path_found = false;
 
   for (int i = 0; i < server->routes_count; i++) {
@@ -43,6 +43,10 @@ void _server_route_dispatch(const Server *server, const Request *req,
 
 int server_start(Server *server) {
   int s = socket(AF_INET, SOCK_STREAM, 0);
+  if (s == -1) {
+    perror("socket");
+    return -1;
+  }
 
   struct sockaddr_in addr = {0};
   addr.sin_family = AF_INET;
@@ -93,8 +97,7 @@ int server_start(Server *server) {
       response_set_body(&resp, "Internal server error");
       break;
     case ReqErrBad:
-      if ((req.method == Post || req.method == Put) &&
-          strcmp(err_msg_buf, BAD_MISSING_CONTENT_LENGTH_HEADER) == 0) {
+      if (strcmp(err_msg_buf, BAD_MISSING_CONTENT_LENGTH_HEADER) == 0) {
         response_add_status_code(&resp, HTTP_LENGTH_REQUIRED);
       } else {
         response_add_status_code(&resp, HTTP_BAD_REQUEST);
@@ -104,7 +107,7 @@ int server_start(Server *server) {
       response_set_body(&resp, err_msg_buf);
       break;
     case ReqOk:
-      _server_route_dispatch(server, &req, &resp, out_buf, sizeof(out_buf));
+      _server_route_dispatch(server, &req, &resp);
       break;
     case ReqClosed:
       close(sock_fd);

@@ -4,13 +4,15 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
-int _request_find_header(Request *req, const char *key, char *out) {
+int request_find_header(Request *req, const char *key, char *out,
+                        size_t out_len) {
   for (size_t i = 0; i < req->headers_amount; i++) {
     Header *h = &req->headers[i];
-    if (strcmp(h->key, key) == 0) {
-      out = h->value;
+    if (strcasecmp(h->key, key) == 0) {
+      snprintf(out, out_len, "%s", h->value);
       return 0;
     }
   }
@@ -87,16 +89,19 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
     current_ch = end + 2;
   }
 
-  // FIXME
-  //   char content_length_val[20];
-  //   int content_length_found =
-  //       _request_find_header(req, "Content-Length", content_length_val);
-  //   if (content_length_found != 0) {
-  //     snprintf(err_msg_buf, err_msg_buf_len,
-  //     BAD_MISSING_CONTENT_LENGTH_HEADER); return ReqErrBad;
-  //   }
-  //
-  //   strncpy(req->body, current_ch, MAX_BODY_LEN);
+  if (req->method == Post || req->method == Put || req->method == Patch) {
+    char content_length_header_val[20];
+    int content_length_found = request_find_header(
+        req, "Content-Length", content_length_header_val, 20);
+    if (content_length_found != 0) {
+      snprintf(err_msg_buf, err_msg_buf_len, BAD_MISSING_CONTENT_LENGTH_HEADER);
+      return ReqErrBad;
+    }
+    int content_length = atoi(content_length_header_val);
+    req->_content_length = content_length;
+  }
+
+  strncpy(req->body, current_ch, MAX_BODY_LEN);
   return ReqOk;
 }
 

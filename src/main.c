@@ -6,10 +6,16 @@
 
 void example_handler(const Request *req, Response *resp) {
   response_set_body(resp, "Yes");
+  response_add_status_code(resp, HTTP_OK);
+}
+
+void example_post_handler(const Request *req, Response *resp) {
+  response_set_body(resp, "Post yes");
   response_add_status_code(resp, HTTP_CREATED);
 }
 
-static const Route routes[] = {{Get, "/test", example_handler}};
+static const Route routes[] = {{Get, "/test", example_handler},
+                               {Post, "/test", example_post_handler}};
 
 void die(const char *msg) {
   perror(msg);
