@@ -7,7 +7,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-typedef enum { Get, Post, Put, Patch, Delete, Options, INVALID } RequestMethod;
+typedef enum {
+  Head,
+  Get,
+  Post,
+  Put,
+  Patch,
+  Delete,
+  Options,
+  INVALID
+} RequestMethod;
 
 typedef enum {
   ReqErrSys, // System error. Error reason is in errno
@@ -31,6 +40,9 @@ typedef struct Request {
 // Turns string representation of HTTP request method to RequestMethod enum
 // values
 RequestMethod _http_req_method_from_string(const char *method_str);
+
+int http_request_method_to_string(const RequestMethod method, char *out,
+                                  size_t out_len);
 
 // Parses request body and fills up the fiels in Request.
 // TODO err enums instead of err_msg_buf

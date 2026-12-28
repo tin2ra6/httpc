@@ -1,10 +1,11 @@
 #include "./include/server.h"
 #include "errno.h"
-#include "include/response.h"
-#include "include/shared.h"
+
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <unistd.h>
 
 static int _write_all(int fd, const char *buf, size_t len) {
   while (len > 0) {
@@ -27,11 +28,18 @@ void _server_route_dispatch(const Server *server, const Request *req,
   bool path_found = false;
 
   for (int i = 0; i < server->routes_count; i++) {
-    const Route *r = &server->routes[i];
-    if (strcmp(r->path, req->path) == 0) {
+    const Route *route = &server->routes[i];
+    if (strcmp(route->path, req->path) == 0) {
       path_found = true;
-      if (r->method == req->method) {
-        r->handler(req, resp);
+
+      if (route->method == req->method) {
+        route->handler(req, resp);
+        return;
+      }
+
+      if (req->method == Head && route->method == Get) {
+        route->handler(req, resp);
+        resp->_suppress_body = true;
         return;
       }
     }
@@ -97,24 +105,26 @@ int server_start(Server *server) {
       response_set_body(&resp, "Internal server error");
       break;
     case ReqErrBad:
-      if (strcmp(err_msg_buf, BAD_MISSING_CONTENT_LENGTH_HEADER) == 0) {
-        response_add_status_code(&resp, HTTP_LENGTH_REQUIRED);
-      } else {
-        response_add_status_code(&resp, HTTP_BAD_REQUEST);
-      }
-
+      printf("%s\n", err_msg_buf);
+      response_add_status_code(&resp, HTTP_BAD_REQUEST);
       response_add_header(&resp, "Content-Type", "text/plain");
       response_set_body(&resp, err_msg_buf);
-      break;
-    case ReqOk:
-      _server_route_dispatch(server, &req, &resp);
       break;
     case ReqClosed:
       close(sock_fd);
       continue;
+    case ReqOk:
+      _server_route_dispatch(server, &req, &resp);
+      break;
+    }
+
+    printf("%d %s", req.method, req.path);
+    if (resp._suppress_body) {
+      response_set_body(&resp, "");
     }
 
     int len = response_build(&resp, out_buf, sizeof(out_buf));
+
     if (len >= 0 && _write_all(sock_fd, out_buf, (size_t)len) < 0) {
       perror("write");
     }

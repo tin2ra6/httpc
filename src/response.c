@@ -46,6 +46,10 @@ void response_add_status_code(Response *resp, ResponseStatusCode status_code) {
 }
 
 int response_build(Response *resp, char *out, size_t out_size) {
+  if (resp->status_code < 200) {
+    resp->status_code = 200;
+  }
+
   size_t offset = 0;
   {
     int n = snprintf(out + offset, out_size - offset, "HTTP/1.1 %d %s\r\n",

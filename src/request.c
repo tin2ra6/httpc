@@ -89,24 +89,14 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
     current_ch = end + 2;
   }
 
-  if (req->method == Post || req->method == Put || req->method == Patch) {
-    char content_length_header_val[20];
-    int content_length_found = request_find_header(
-        req, "Content-Length", content_length_header_val, 20);
-    if (content_length_found != 0) {
-      snprintf(err_msg_buf, err_msg_buf_len, BAD_MISSING_CONTENT_LENGTH_HEADER);
-      return ReqErrBad;
-    }
-    int content_length = atoi(content_length_header_val);
-    req->_content_length = content_length;
-  }
-
   strncpy(req->body, current_ch, MAX_BODY_LEN);
   return ReqOk;
 }
 
 RequestMethod _http_req_method_from_string(const char *method_str) {
-  if (strcasecmp("GET", method_str) == 0) {
+  if (strcasecmp("HEAD", method_str) == 0) {
+    return Head;
+  } else if (strcasecmp("GET", method_str) == 0) {
     return Get;
   } else if (strcasecmp("POST", method_str) == 0) {
     return Post;
@@ -121,4 +111,35 @@ RequestMethod _http_req_method_from_string(const char *method_str) {
   }
 
   return INVALID;
+}
+
+int http_request_method_to_string(const RequestMethod method, char *out,
+                                  size_t out_len) {
+  switch (method) {
+  case Head:
+    snprintf(out, out_len, "%s", "HEAD");
+    break;
+  case Get:
+    snprintf(out, out_len, "%s", "GET");
+    break;
+  case Post:
+    snprintf(out, out_len, "%s", "POST");
+    break;
+  case Patch:
+    snprintf(out, out_len, "%s", "PATCH");
+    break;
+  case Put:
+    snprintf(out, out_len, "%s", "PUT");
+    break;
+  case Delete:
+    snprintf(out, out_len, "%s", "DELETE");
+    break;
+  case Options:
+    snprintf(out, out_len, "%s", "OPTIONS");
+    break;
+  case INVALID:
+    return -1;
+  }
+
+  return 0;
 }

@@ -1,21 +1,20 @@
 #include "httpc.h"
+#include "include/request.h"
 #include "include/response.h"
 #include <signal.h>
-#include <stdio.h>
 #include <stdlib.h>
 
-void example_handler(const Request *req, Response *resp) {
-  response_set_body(resp, "Yes");
+void IndexGet(const Request *req, Response *resp) {
   response_add_status_code(resp, HTTP_OK);
+  response_set_body(resp, "Index ok");
 }
 
-void example_post_handler(const Request *req, Response *resp) {
-  response_set_body(resp, "Post yes");
-  response_add_status_code(resp, HTTP_CREATED);
+void TestGet(const Request *req, Response *resp) {
+  response_add_status_code(resp, HTTP_OK);
+  response_set_body(resp, "TEST RETURN!");
 }
 
-static const Route routes[] = {{Get, "/test", example_handler},
-                               {Post, "/test", example_post_handler}};
+static const Route routes[] = {{Get, "/", IndexGet}, {Get, "/test", TestGet}};
 
 void die(const char *msg) {
   perror(msg);

@@ -4,6 +4,7 @@
 #include "constants.h"
 #include "shared.h"
 #include "stdio.h"
+#include <stdbool.h>
 
 typedef enum {
   HTTP_OK = 200,
@@ -36,6 +37,7 @@ typedef struct {
   char body[4096];
   Header headers[MAX_HEADERS_AMOUNT];
   uint8_t headers_amount;
+  bool _suppress_body;
 } Response;
 
 // Resets response fields
