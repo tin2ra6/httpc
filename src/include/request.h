@@ -24,6 +24,7 @@ typedef enum {
              // Readable msg is written to err_msg_buf
              // and ready to be sent back to client
   ReqClosed,
+  ReqTimeout,
   ReqOk
 } RequestStatus;
 
@@ -53,8 +54,14 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
 
 // Iterates through request headers and writes a header value
 // to `out`, if found.
-// Returns 0 if header value found. -1 otherwise
-int request_find_header(Request *req, const char *key, char *out,
-                        size_t out_len);
+// Returns 1 if header value found. 0 otherwise
+int request_find_header(const Request *req, const char *key, char *out,
+                        const size_t out_len);
+
+// Search for a query param value in `Request.query_params` by key.
+// Writes a found value to `out`.
+// Returns 1 on success, 0 otherwise
+int request_find_query_param(const Request *req, const char *key, char *out,
+                             const size_t out_len);
 
 #endif

@@ -7,18 +7,28 @@
 #include <strings.h>
 #include <unistd.h>
 
-int request_find_header(Request *req, const char *key, char *out,
-                        size_t out_len) {
+int request_find_header(const Request *req, const char *key, char *out,
+                        const size_t out_len) {
   for (size_t i = 0; i < req->headers_amount; i++) {
-    Header *h = &req->headers[i];
-    if (strcasecmp(h->key, key) == 0) {
-      snprintf(out, out_len, "%s", h->value);
-      return 0;
+    if (strcasecmp(req->headers[i].key, key) == 0) {
+      snprintf(out, out_len, "%s", req->headers[i].value);
+      return 1;
     }
   }
 
-  return -1;
+  return 0;
 };
+
+int request_find_query_param(const Request *req, const char *key, char *out,
+                             const size_t out_len) {
+  for (size_t i = 0; i < req->query_params_count; i++) {
+    if (strcasecmp(key, req->query_params[i].key) == 0) {
+      snprintf(out, out_len, "%s", req->query_params[i].value);
+      return 1;
+    }
+  }
+  return 0;
+}
 
 RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
                        size_t err_msg_buf_len) {
@@ -27,6 +37,10 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
   char body_buf[MAX_BUF_SIZE];
 
   ssize_t bytes_read = read(conn_fd, body_buf, sizeof(body_buf) - 1);
+  if (bytes_read == -1) {
+    return ReqTimeout;
+  }
+
   if (bytes_read < 0) {
     return ReqErrSys;
   }

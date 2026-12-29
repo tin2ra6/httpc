@@ -20,6 +20,10 @@ typedef struct {
   uint16_t port;
   const Route *routes;
   size_t routes_count;
+
+  // Timeout time for SO_RCVTIMEO in seconds.
+  // Timeout will be disable if `timeout_secs` set to 0.
+  uint8_t timeout_secs;
 } Server;
 
 // Returns -1 on errors

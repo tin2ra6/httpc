@@ -1,5 +1,7 @@
 #include "./include/server.h"
 #include "errno.h"
+#include "include/request.h"
+#include "include/response.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -89,6 +91,17 @@ int server_start(Server *server) {
       continue;
     }
 
+    if (server->timeout_secs > 0) {
+      struct timeval t = {
+          .tv_sec = server->timeout_secs,
+      };
+      if (setsockopt(sock_fd, SOL_SOCKET, SO_RCVTIMEO, &t, sizeof(t)) < 0) {
+        perror("setsockopt");
+        close(s);
+        return -1;
+      }
+    }
+
     char err_msg_buf[255];
     RequestStatus init_status =
         req_init(&req, sock_fd, err_msg_buf, sizeof(err_msg_buf));
@@ -110,6 +123,10 @@ int server_start(Server *server) {
       response_add_header(&resp, "Content-Type", "text/plain");
       response_set_body(&resp, err_msg_buf);
       break;
+    case ReqTimeout:
+      response_add_status_code(&resp, HTTP_REQUEST_TIMEOUT);
+      response_add_header(&resp, "Connection", "close");
+      break;
     case ReqClosed:
       close(sock_fd);
       continue;
@@ -118,7 +135,7 @@ int server_start(Server *server) {
       break;
     }
 
-    printf("%d %s", req.method, req.path);
+    printf("%d %-20s -> %d\n", req.method, req.path, resp.status_code);
     if (resp._suppress_body) {
       response_set_body(&resp, "");
     }
