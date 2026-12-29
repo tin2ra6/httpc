@@ -44,6 +44,39 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
     return ReqErrBad;
   }
 
+  char *params = strchr(req->path, '?');
+  if (params) {
+    *params = '\0';
+    params++;
+
+    size_t max = sizeof(req->query_params) / sizeof(req->query_params[0]);
+
+    while (params) {
+      char *next = strchr(params, '&');
+      if (next) {
+        *next = '\0';
+        next++;
+      }
+
+      char *value = strchr(params, '=');
+      if (value) {
+        *value = '\0';
+        value++;
+      } else {
+        value = "";
+      }
+
+      if (*params != '\0' && req->query_params_count < max) {
+        StrKeyValuePair *query_param =
+            &req->query_params[req->query_params_count++];
+        snprintf(query_param->key, sizeof(query_param->key), "%s", params);
+        snprintf(query_param->value, sizeof(query_param->value), "%s", value);
+      }
+
+      params = next;
+    }
+  }
+
   if (strncmp(req->version, "HTTP/", 5) != 0) {
     snprintf(err_msg_buf, err_msg_buf_len,
              "Invalid HTTP version or request path too long\n");
@@ -94,19 +127,19 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
 }
 
 RequestMethod _http_req_method_from_string(const char *method_str) {
-  if (strcasecmp("HEAD", method_str) == 0) {
+  if (strcmp("HEAD", method_str) == 0) {
     return Head;
-  } else if (strcasecmp("GET", method_str) == 0) {
+  } else if (strcmp("GET", method_str) == 0) {
     return Get;
-  } else if (strcasecmp("POST", method_str) == 0) {
+  } else if (strcmp("POST", method_str) == 0) {
     return Post;
-  } else if (strcasecmp("PUT", method_str) == 0) {
+  } else if (strcmp("PUT", method_str) == 0) {
     return Put;
-  } else if (strcasecmp("PATCH", method_str) == 0) {
+  } else if (strcmp("PATCH", method_str) == 0) {
     return Patch;
-  } else if (strcasecmp("DELETE", method_str) == 0) {
+  } else if (strcmp("DELETE", method_str) == 0) {
     return Delete;
-  } else if (strcasecmp("OPTIONS", method_str) == 0) {
+  } else if (strcmp("OPTIONS", method_str) == 0) {
     return Options;
   }
 

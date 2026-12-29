@@ -32,8 +32,10 @@ typedef struct Request {
   char path[MAX_REQUEST_PATH_LEN];
   char version[16];
   Header headers[MAX_HEADERS_AMOUNT];
+  StrKeyValuePair query_params[MAX_QUERY_PARAMS_COUNT];
   char body[MAX_BODY_LEN];
   size_t headers_amount;
+  size_t query_params_count;
   size_t _content_length;
 } Request;
 
