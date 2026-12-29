@@ -1,5 +1,6 @@
 #include "./include/server.h"
 #include "errno.h"
+#include "include/constants.h"
 #include "include/request.h"
 #include "include/response.h"
 
@@ -115,11 +116,16 @@ int server_start(Server *server) {
       perror("req_init");
       response_add_status_code(&resp, HTTP_INTERNAL_SERVER_ERROR);
       response_add_header(&resp, "Content-Type", "text/plain");
-      response_set_body(&resp, "Internal server error");
+      response_set_body(&resp, INTERNAL_SERVER_ERROR_STR);
       break;
     case ReqErrBad:
       printf("%s\n", err_msg_buf);
-      response_add_status_code(&resp, HTTP_BAD_REQUEST);
+      if (strcmp(err_msg_buf, HEADERS_TOO_LARGE_STR) == 0) {
+        response_add_status_code(&resp, HTTP_HEADERS_TOO_LARGE);
+      } else {
+        response_add_status_code(&resp, HTTP_BAD_REQUEST);
+      }
+
       response_add_header(&resp, "Content-Type", "text/plain");
       response_set_body(&resp, err_msg_buf);
       break;
@@ -141,8 +147,14 @@ int server_start(Server *server) {
     }
 
     int len = response_build(&resp, out_buf, sizeof(out_buf));
-
-    if (len >= 0 && _write_all(sock_fd, out_buf, (size_t)len) < 0) {
+    if (len == -1) {
+      printf("exceeded build response `out_buf` size");
+      int write_res = _write_all(sock_fd, INTERNAL_SERVER_ERROR_STR,
+                                 strlen(INTERNAL_SERVER_ERROR_STR));
+      if (write_res < 0) {
+        perror("write");
+      }
+    } else if (len >= 0 && _write_all(sock_fd, out_buf, (size_t)len) < 0) {
       perror("write");
     }
 

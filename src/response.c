@@ -5,7 +5,10 @@
 #include <string.h>
 #include <unistd.h>
 
-void response_init(Response *resp) { memset(resp, 0, sizeof(Response)); }
+void response_init(Response *resp) {
+  memset(resp, 0, sizeof(Response));
+  resp->status_code = HTTP_OK;
+}
 
 int response_set_body(Response *resp, const char *body) {
   size_t body_len = strlen(body);
@@ -49,6 +52,8 @@ int response_build(Response *resp, char *out, size_t out_size) {
   if (resp->status_code < 200) {
     resp->status_code = 200;
   }
+
+  memset(out, 0, out_size);
 
   size_t offset = 0;
   {

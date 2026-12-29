@@ -127,6 +127,15 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
     while (*val == ' ' || *val == '\t')
       val++;
 
+    int key_len = (int)(colon - current_ch);
+    int val_len = (int)(end - val);
+
+    if (key_len >= (MAX_STR_MAP_KEY_LEN - 1) ||
+        val_len >= (MAX_STR_MAP_VAL_LEN - 1)) {
+      snprintf(err_msg_buf, err_msg_buf_len, "%s", HEADERS_TOO_LARGE_STR);
+      return ReqErrBad;
+    }
+
     size_t i = req->headers_amount++;
     snprintf(req->headers[i].key, sizeof(req->headers[i].key), "%.*s",
              (int)(colon - current_ch), current_ch);

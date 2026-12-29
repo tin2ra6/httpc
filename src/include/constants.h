@@ -8,14 +8,17 @@
 
 #define MAX_BUF_SIZE UINT16_MAX
 #define MAX_HEADERS_AMOUNT 64
-#define MAX_HEADER_KEY_LEN 255
-#define MAX_HEADER_VALUE_LEN 255
 #define MAX_BODY_LEN 4096
 
 #define MAX_REQUEST_PATH_CHARS 1023
 #define MAX_REQUEST_PATH_LEN (MAX_REQUEST_PATH_CHARS + 1) // ... + '\0'
 
 #define MAX_RESPONSE_BUFFER_LEN 8192
+
+static const char *INTERNAL_SERVER_ERROR_STR = "Internal server error\n";
+static const char *HEADERS_TOO_LARGE_STR = "Headers too large\n";
+static const char *BAD_MISSING_CONTENT_LENGTH_HEADER =
+    "Missing Content-Length header\n";
 
 typedef uint16_t BodyBufType;
 

@@ -14,6 +14,4 @@ typedef struct {
 
 typedef StrKeyValuePair Header;
 
-#define BAD_MISSING_CONTENT_LENGTH_HEADER "Missing Content-Length header\n"
-
 #endif
