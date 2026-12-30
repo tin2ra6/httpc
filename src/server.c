@@ -46,10 +46,10 @@ void _server_route_dispatch(const Server *server, const Request *req,
         return;
       }
     }
-
-    response_add_status_code(resp, path_found ? HTTP_METHOD_NOT_ALLOWED
-                                              : HTTP_NOT_FOUND);
   }
+
+  response_add_status_code(resp, path_found ? HTTP_METHOD_NOT_ALLOWED
+                                            : HTTP_NOT_FOUND);
 }
 
 int server_start(Server *server) {
@@ -142,13 +142,15 @@ int server_start(Server *server) {
     }
 
     printf("%d %-20s -> %d\n", req.method, req.path, resp.status_code);
-    if (resp._suppress_body) {
-      response_set_body(&resp, "");
-    }
 
     int len = response_build(&resp, out_buf, sizeof(out_buf));
     if (len == -1) {
       printf("exceeded build response `out_buf` size");
+
+      response_set_body(&resp, INTERNAL_SERVER_ERROR_STR);
+      response_add_status_code(&resp, HTTP_INTERNAL_SERVER_ERROR);
+      response_build(&resp, out_buf, sizeof(out_buf));
+
       int write_res = _write_all(sock_fd, INTERNAL_SERVER_ERROR_STR,
                                  strlen(INTERNAL_SERVER_ERROR_STR));
       if (write_res < 0) {

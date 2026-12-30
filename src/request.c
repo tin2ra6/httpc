@@ -58,6 +58,11 @@ RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
     return ReqErrBad;
   }
 
+  if (strcmp(req->version, CURRENT_HTTP_VERSION) != 0) {
+    snprintf(err_msg_buf, err_msg_buf_len, "Invalid HTTP version\n");
+    return ReqErrBad;
+  }
+
   char *params = strchr(req->path, '?');
   if (params) {
     *params = '\0';

@@ -15,6 +15,7 @@
 
 #define MAX_RESPONSE_BUFFER_LEN 8192
 
+static const char *CURRENT_HTTP_VERSION = "HTTP/1.1";
 static const char *INTERNAL_SERVER_ERROR_STR = "Internal server error\n";
 static const char *HEADERS_TOO_LARGE_STR = "Headers too large\n";
 static const char *BAD_MISSING_CONTENT_LENGTH_HEADER =

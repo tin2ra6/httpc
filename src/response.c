@@ -12,11 +12,11 @@ void response_init(Response *resp) {
 
 int response_set_body(Response *resp, const char *body) {
   size_t body_len = strlen(body);
-  if (body_len > sizeof(resp->body)) {
+  if (body_len >= sizeof(resp->body)) {
     return -1;
   }
 
-  strncpy(resp->body, body, body_len + 1);
+  memcpy(resp->body, body, body_len);
   return 0;
 }
 
@@ -96,15 +96,22 @@ int response_build(Response *resp, char *out, size_t out_size) {
 
   offset += space_bytes_written;
 
-  int body_bytes_written =
-      snprintf(out + offset, out_size - offset, "%s", resp->body);
+  //
 
-  if (body_bytes_written < 0 ||
-      (size_t)body_bytes_written >= out_size - offset) {
-    return -1;
+  if (!resp->_suppress_body) {
+    int body_bytes_written =
+        snprintf(out + offset, out_size - offset, "%s", resp->body);
+
+    if (body_bytes_written < 0 ||
+        (size_t)body_bytes_written >= out_size - offset) {
+      return -1;
+    }
+
+    offset += body_bytes_written;
   }
 
-  offset += body_bytes_written;
+  snprintf(out + offset, out_size - offset, "%s", "\r\n");
+  offset += 2;
 
   return (int)offset;
 }
