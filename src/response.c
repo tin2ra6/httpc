@@ -1,5 +1,4 @@
 #include "include/response.h"
-#include "include/constants.h"
 
 #include <string.h>
 
@@ -94,8 +93,6 @@ int response_build(Response *resp, char *out, size_t out_size) {
 
   offset += space_bytes_written;
 
-  //
-
   if (!resp->_suppress_body) {
     int body_bytes_written =
         snprintf(out + offset, out_size - offset, "%s", resp->body);
@@ -108,10 +105,33 @@ int response_build(Response *resp, char *out, size_t out_size) {
     offset += body_bytes_written;
   }
 
-  snprintf(out + offset, out_size - offset, "%s", "\r\n");
-  offset += 2;
-
   return (int)offset;
+}
+
+void response_bad_req(Response *resp) {
+  response_add_status_code(resp, HTTP_BAD_REQUEST);
+  response_set_body(resp, BAD_REQUEST_STR);
+}
+
+void response_internal_err(Response *resp) {
+  response_add_status_code(resp, HTTP_INTERNAL_SERVER_ERROR);
+  response_set_body(resp, INTERNAL_SERVER_ERROR_STR);
+}
+
+void response_headers_too_large(Response *resp) {
+  response_add_status_code(resp, HTTP_HEADERS_TOO_LARGE);
+  response_set_body(resp, HEADERS_TOO_LARGE_STR);
+}
+
+void response_content_too_large(Response *resp) {
+  response_add_status_code(resp, HTTP_CONTENT_TOO_LARGE);
+  response_set_body(resp, CONTENT_TOO_LARGE_STR);
+}
+
+void response_timeout(Response *resp) {
+  response_add_status_code(resp, HTTP_REQUEST_TIMEOUT);
+  response_set_body(resp, REQUEST_TIMEOUT_STR);
+  response_add_header(resp, "Connection", "close");
 }
 
 const char *http_reason(const ResponseStatusCode code) {

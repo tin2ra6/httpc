@@ -5,7 +5,6 @@
 
 #define MAX_STR_MAP_KEY_LEN 2048
 #define MAX_STR_MAP_VAL_LEN MAX_STR_MAP_KEY_LEN
-#define MAX_QUERY_PARAMS_COUNT 128
 
 typedef struct {
   char key[MAX_STR_MAP_KEY_LEN];

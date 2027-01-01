@@ -59,4 +59,10 @@ int response_build(Response *resp, char *out, size_t out_size);
 // Returns a string representation of a response status code
 const char *http_reason(const ResponseStatusCode code);
 
+void response_bad_req(Response *resp);
+void response_internal_err(Response *resp);
+void response_headers_too_large(Response *resp);
+void response_content_too_large(Response *resp);
+void response_timeout(Response *resp);
+
 #endif

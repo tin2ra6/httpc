@@ -25,6 +25,8 @@ typedef enum {
              // and ready to be sent back to client
   ReqClosed,
   ReqTimeout,
+  ReqBodyTooLarge,
+  ReqHeadersTooLarge,
   ReqOk
 } RequestStatus;
 
@@ -48,7 +50,6 @@ int http_request_method_to_string(const RequestMethod method, char *out,
                                   size_t out_len);
 
 // Parses request body and fills up the fiels in Request.
-// TODO err enums instead of err_msg_buf
 RequestStatus req_init(Request *req, char *body_buf, char *err_msg_buf,
                        size_t err_msg_buf_len);
 
@@ -64,6 +65,6 @@ int request_find_header(const Request *req, const char *key, char *out,
 int request_find_query_param(const Request *req, const char *key, char *out,
                              const size_t out_len);
 
-int request_read_all(int conn_fd, char *out_buf, size_t out_buf_len);
+RequestStatus request_read_all(int conn_fd, char *out_buf, size_t out_buf_len);
 
 #endif

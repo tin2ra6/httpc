@@ -27,20 +27,26 @@ int request_find_query_param(const Request *req, const char *key, char *out,
   return 0;
 }
 
-int request_read_all(int conn_fd, char *out_buf, size_t out_buf_len) {
+RequestStatus request_read_all(int conn_fd, char *out_buf, size_t out_buf_len) {
   size_t total = 0;
   size_t need = 0;
+
   while (total < out_buf_len - 1) {
     ssize_t n = read(conn_fd, out_buf + total, out_buf_len - total - 1);
 
     if (n < 0) {
       if (errno == EINTR)
         continue;
-      return -1;
+
+      if (errno == EAGAIN || errno == EWOULDBLOCK) {
+        return ReqTimeout;
+      }
+
+      return ReqErrSys;
     }
 
     if (n == 0)
-      return -1;
+      return ReqClosed;
 
     total += (size_t)n;
     out_buf[total] = '\0';
@@ -65,7 +71,7 @@ int request_read_all(int conn_fd, char *out_buf, size_t out_buf_len) {
         cl_str++;
 
       if (!isdigit((unsigned char)*cl_str))
-        return -1;
+        return ReqErrBad;
 
       char *end;
       unsigned long v = strtoul(cl_str, &end, 10);
@@ -74,12 +80,11 @@ int request_read_all(int conn_fd, char *out_buf, size_t out_buf_len) {
       }
 
       if (*end != '\r') {
-        // trash string in content-length
-        return -1;
+        return ReqErrBad;
       }
 
       if (v > out_buf_len - 1 - body_offset) {
-        return -1;
+        return ReqBodyTooLarge;
       }
 
       content_length_value = v;
@@ -87,11 +92,11 @@ int request_read_all(int conn_fd, char *out_buf, size_t out_buf_len) {
 
     need = body_offset + content_length_value;
     if (total >= need) {
-      return (int)total;
+      return ReqOk;
     }
   }
 
-  return -1;
+  return ReqHeadersTooLarge;
 }
 
 RequestStatus req_init(Request *req, char *body_buf, char *err_msg_buf,
@@ -171,8 +176,7 @@ RequestStatus req_init(Request *req, char *body_buf, char *err_msg_buf,
       break; // empty line
     const char *colon = memchr(current_ch, ':', end - current_ch);
     if (!colon || req->headers_amount >= MAX_HEADERS_AMOUNT) {
-      snprintf(err_msg_buf, err_msg_buf_len, "Invalid headers\n");
-      return ReqErrBad;
+      return ReqHeadersTooLarge;
     }
 
     const char *val = colon + 1;
@@ -184,8 +188,7 @@ RequestStatus req_init(Request *req, char *body_buf, char *err_msg_buf,
 
     if (key_len >= (MAX_STR_MAP_KEY_LEN - 1) ||
         val_len >= (MAX_STR_MAP_VAL_LEN - 1)) {
-      snprintf(err_msg_buf, err_msg_buf_len, "%s", HEADERS_TOO_LARGE_STR);
-      return ReqErrBad;
+      return ReqHeadersTooLarge;
     }
 
     size_t i = req->headers_amount++;
@@ -194,10 +197,16 @@ RequestStatus req_init(Request *req, char *body_buf, char *err_msg_buf,
     snprintf(req->headers[i].value, sizeof(req->headers[i].value), "%.*s",
              (int)(end - val), val);
 
+    if (strcasecmp(req->headers[i].key, "content-length") == 0) {
+      req->_content_length = strtoul(req->headers[i].value, NULL, 10);
+    }
+
     current_ch = end + 2;
   }
 
-  strncpy(req->body, current_ch, MAX_BODY_LEN);
+  current_ch += 2;
+
+  strncpy(req->body, current_ch, req->_content_length);
   return ReqOk;
 }
 

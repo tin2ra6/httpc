@@ -1,5 +1,8 @@
 #include "./include/server.h"
 #include "errno.h"
+#include "include/constants.h"
+#include "include/request.h"
+#include "include/response.h"
 
 #include <unistd.h>
 
@@ -96,38 +99,70 @@ int server_start(Server *server) {
       }
     }
 
-    char request_buf[MAX_BUF_SIZE];
-    int n = request_read_all(sock_fd, request_buf, MAX_BUF_SIZE);
+    Response resp;
+    response_init(&resp);
+    char out_buf[MAX_RESPONSE_BUFFER_LEN];
+    char request_buf[MAX_REQUEST_SIZE];
+
+    RequestStatus read_status =
+        request_read_all(sock_fd, request_buf, MAX_REQUEST_SIZE);
+    if (read_status != ReqOk) {
+      switch (read_status) {
+      case ReqErrBad:
+        response_bad_req(&resp);
+        break;
+      case ReqErrSys:
+        response_internal_err(&resp);
+        break;
+      case ReqHeadersTooLarge:
+        response_headers_too_large(&resp);
+        break;
+      case ReqBodyTooLarge:
+        response_content_too_large(&resp);
+        break;
+      case ReqTimeout:
+        response_timeout(&resp);
+        break;
+      case ReqClosed:
+        close(sock_fd);
+        continue;
+      }
+
+      int resp_len = response_build(&resp, out_buf, sizeof(out_buf));
+      if (resp_len <= 0) {
+        perror("failed to build a response");
+        close(sock_fd);
+        continue;
+      }
+
+      _write_all(sock_fd, out_buf, resp_len);
+      close(sock_fd);
+      continue;
+    }
 
     char err_msg_buf[255];
     RequestStatus init_status =
         req_init(&req, request_buf, err_msg_buf, sizeof(err_msg_buf));
 
-    Response resp;
-    response_init(&resp);
-    char out_buf[8192];
-
     switch (init_status) {
     case ReqErrSys:
       perror("req_init");
-      response_add_status_code(&resp, HTTP_INTERNAL_SERVER_ERROR);
-      response_add_header(&resp, "Content-Type", "text/plain");
-      response_set_body(&resp, INTERNAL_SERVER_ERROR_STR);
+      response_internal_err(&resp);
+      break;
+    case ReqBodyTooLarge:
+      response_content_too_large(&resp);
+      break;
+    case ReqHeadersTooLarge:
+      response_headers_too_large(&resp);
       break;
     case ReqErrBad:
-      printf("%s\n", err_msg_buf);
-      if (strcmp(err_msg_buf, HEADERS_TOO_LARGE_STR) == 0) {
-        response_add_status_code(&resp, HTTP_HEADERS_TOO_LARGE);
-      } else {
-        response_add_status_code(&resp, HTTP_BAD_REQUEST);
-      }
-
+      printf("159: %s\n", err_msg_buf);
       response_add_header(&resp, "Content-Type", "text/plain");
+      response_bad_req(&resp);
       response_set_body(&resp, err_msg_buf);
       break;
     case ReqTimeout:
-      response_add_status_code(&resp, HTTP_REQUEST_TIMEOUT);
-      response_add_header(&resp, "Connection", "close");
+      response_timeout(&resp);
       break;
     case ReqClosed:
       close(sock_fd);
@@ -137,18 +172,18 @@ int server_start(Server *server) {
       break;
     }
 
-    printf("%d %-20s -> %d\n", req.method, req.path, resp.status_code);
+    char req_method_str[8];
+    http_request_method_to_string(req.method, req_method_str, 10);
+    printf("%-10s %-20s -> %d\n", req_method_str, req.path, resp.status_code);
 
     int len = response_build(&resp, out_buf, sizeof(out_buf));
     if (len == -1) {
       printf("exceeded build response `out_buf` size");
 
-      response_set_body(&resp, INTERNAL_SERVER_ERROR_STR);
-      response_add_status_code(&resp, HTTP_INTERNAL_SERVER_ERROR);
-      response_build(&resp, out_buf, sizeof(out_buf));
+      response_internal_err(&resp);
+      int ise_resp_len = response_build(&resp, out_buf, sizeof(out_buf));
 
-      int write_res = _write_all(sock_fd, INTERNAL_SERVER_ERROR_STR,
-                                 strlen(INTERNAL_SERVER_ERROR_STR));
+      int write_res = _write_all(sock_fd, out_buf, ise_resp_len);
       if (write_res < 0) {
         perror("write");
       }
