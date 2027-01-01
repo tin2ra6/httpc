@@ -1,10 +1,7 @@
 #include "include/request.h"
-#include "include/constants.h"
-#include "include/shared.h"
-#include <stddef.h>
-#include <stdio.h>
+#include <ctype.h>
+#include <errno.h>
 #include <string.h>
-#include <strings.h>
 #include <unistd.h>
 
 int request_find_header(const Request *req, const char *key, char *out,
@@ -30,26 +27,76 @@ int request_find_query_param(const Request *req, const char *key, char *out,
   return 0;
 }
 
-RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
+int request_read_all(int conn_fd, char *out_buf, size_t out_buf_len) {
+  size_t total = 0;
+  size_t need = 0;
+  while (total < out_buf_len - 1) {
+    ssize_t n = read(conn_fd, out_buf + total, out_buf_len - total - 1);
+
+    if (n < 0) {
+      if (errno == EINTR)
+        continue;
+      return -1;
+    }
+
+    if (n == 0)
+      return -1;
+
+    total += (size_t)n;
+    out_buf[total] = '\0';
+
+    char *headers_end = strstr(out_buf, "\r\n\r\n");
+    if (!headers_end)
+      continue;
+
+    size_t body_offset = (size_t)(headers_end + 4 - out_buf);
+    char *headers_str = strstr(out_buf, "\r\n") + 2;
+
+    size_t content_length_value = 0;
+
+    const char *content_length_needle = "\r\ncontent-length:";
+
+    char *content_len_start =
+        strcasestr(headers_str - 2, content_length_needle);
+
+    if (content_len_start && content_len_start < headers_end) {
+      char *cl_str = content_len_start + strlen(content_length_needle);
+      while (*cl_str == ' ' || *cl_str == '\t')
+        cl_str++;
+
+      if (!isdigit((unsigned char)*cl_str))
+        return -1;
+
+      char *end;
+      unsigned long v = strtoul(cl_str, &end, 10);
+      while (*end == ' ' || *end == '\t') {
+        end++;
+      }
+
+      if (*end != '\r') {
+        // trash string in content-length
+        return -1;
+      }
+
+      if (v > out_buf_len - 1 - body_offset) {
+        return -1;
+      }
+
+      content_length_value = v;
+    }
+
+    need = body_offset + content_length_value;
+    if (total >= need) {
+      return (int)total;
+    }
+  }
+
+  return -1;
+}
+
+RequestStatus req_init(Request *req, char *body_buf, char *err_msg_buf,
                        size_t err_msg_buf_len) {
   memset(req, 0, sizeof(Request));
-
-  char body_buf[MAX_BUF_SIZE];
-
-  ssize_t bytes_read = read(conn_fd, body_buf, sizeof(body_buf) - 1);
-  if (bytes_read == -1) {
-    return ReqTimeout;
-  }
-
-  if (bytes_read < 0) {
-    return ReqErrSys;
-  }
-
-  if (bytes_read == 0) {
-    return ReqClosed;
-  }
-
-  body_buf[bytes_read] = '\0';
 
   char method_str[8];
   if (sscanf(body_buf, "%7s %" STR(MAX_REQUEST_PATH_CHARS) "s %15s", method_str,

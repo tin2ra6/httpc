@@ -1,13 +1,6 @@
 #include "./include/server.h"
 #include "errno.h"
-#include "include/constants.h"
-#include "include/request.h"
-#include "include/response.h"
 
-#include <stdbool.h>
-#include <stdio.h>
-#include <string.h>
-#include <sys/socket.h>
 #include <unistd.h>
 
 static int _write_all(int fd, const char *buf, size_t len) {
@@ -103,9 +96,12 @@ int server_start(Server *server) {
       }
     }
 
+    char request_buf[MAX_BUF_SIZE];
+    int n = request_read_all(sock_fd, request_buf, MAX_BUF_SIZE);
+
     char err_msg_buf[255];
     RequestStatus init_status =
-        req_init(&req, sock_fd, err_msg_buf, sizeof(err_msg_buf));
+        req_init(&req, request_buf, err_msg_buf, sizeof(err_msg_buf));
 
     Response resp;
     response_init(&resp);

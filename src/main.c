@@ -1,6 +1,4 @@
 #include "httpc.h"
-#include "include/request.h"
-#include "include/response.h"
 #include <signal.h>
 #include <stdlib.h>
 

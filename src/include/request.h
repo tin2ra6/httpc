@@ -49,7 +49,7 @@ int http_request_method_to_string(const RequestMethod method, char *out,
 
 // Parses request body and fills up the fiels in Request.
 // TODO err enums instead of err_msg_buf
-RequestStatus req_init(Request *req, int conn_fd, char *err_msg_buf,
+RequestStatus req_init(Request *req, char *body_buf, char *err_msg_buf,
                        size_t err_msg_buf_len);
 
 // Iterates through request headers and writes a header value
@@ -63,5 +63,7 @@ int request_find_header(const Request *req, const char *key, char *out,
 // Returns 1 on success, 0 otherwise
 int request_find_query_param(const Request *req, const char *key, char *out,
                              const size_t out_len);
+
+int request_read_all(int conn_fd, char *out_buf, size_t out_buf_len);
 
 #endif

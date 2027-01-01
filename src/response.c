@@ -1,9 +1,7 @@
 #include "include/response.h"
 #include "include/constants.h"
 
-#include <stdio.h>
 #include <string.h>
-#include <unistd.h>
 
 void response_init(Response *resp) {
   memset(resp, 0, sizeof(Response));
